@@ -30,6 +30,79 @@ NAMES = {
 }
 UI_IDS = {"pu-luong-karst": "pu-luong", "tam-diep-forest-nb": "tam-diep"}
 DIMS = ("D_T", "D_V", "D_E", "D_G")
+PROTECTION = {"inside": "inside a protected area",
+              "buffer": "within 1 km of a protected-area boundary",
+              "outside": "outside any protected area"}
+
+
+def _num(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _distance_band(metres):
+    """Coarse band for the distance to the nearest langur record, so the
+    public summary never carries an exact distance to an individual record."""
+    if metres is None:
+        return None
+    for limit, words in ((250, "within 250 m"), (750, "within 750 m"),
+                         (2000, "within 2 km")):
+        if metres <= limit:
+            return words
+    return "more than 2 km"
+
+
+def dimension_reasons(top, patch_count, early, late):
+    """One plain-English reason per dimension, built from the raw measurements
+    behind the site's highest-priority patch. Each line states what was measured
+    and what pushes that dimension's read up or down."""
+    area, rate = _num(top.get("t_area_ha")), _num(top.get("t_rate_ha_yr"))
+    plural = "es" if patch_count != 1 else ""
+    threat = (f"{patch_count} suspected quarry patch{plural} appeared here between "
+              f"{early} and {late}. The highest-priority one covers {area:,.1f} ha")
+    threat += f", spreading at about {rate:,.1f} ha a year." if rate else "."
+    threat += " Larger and faster clearing reads higher, reaching the top of the scale at 20 ha cleared or 5 ha a year."
+
+    remaining = _num(top.get("v_remaining_ha"))
+    value = (f"About {remaining:,.0f} ha of karst forest remains at this site"
+             if remaining is not None else "Remaining karst forest at this site is unmeasured")
+    band = _distance_band(_num(top.get("v_langur_dist_m")))
+    value += f", and the nearest langur record lies {band} of the patch." if band else "."
+    occupancy = top.get("v_occupancy", "")
+    if occupancy == "confirmed":
+        value += " Langurs have been recorded here recently, which lifts the read."
+    elif occupancy == "historical_unsurveyed":
+        value += (" Langurs lived here historically and nobody has surveyed the site "
+                  "recently, so it keeps a minimum value until a survey settles it.")
+    elif occupancy == "no_record":
+        value += " The records hold no langur sightings for this site, which lowers the read."
+
+    adjacent, edge = _num(top.get("e_adjacent_ha")), _num(top.get("e_edge_frac"))
+    exposure = (f"{adjacent:,.1f} ha of standing forest lies within 250 m of the patch"
+                if adjacent is not None else "Forest next to the patch is unmeasured")
+    exposure += (f", and the patch runs along {edge:.1%} of the site's boundary."
+                 if edge else ".")
+    exposure += " The more forest next to active clearing, the more stands to go next."
+
+    where = PROTECTION.get(top.get("g_protected", ""), "in an area of unknown protection status")
+    governance = f"The patch lies {where}"
+    designation = top.get("g_designation", "")
+    if top.get("g_protected") == "inside" and designation not in ("", "none"):
+        governance += f" ({designation})"
+    governance += "."
+    governance += {
+        "inside": " A protected area gives managers legal grounds and staff to act, "
+                  "which lifts the read.",
+        "buffer": " The nearby reserve gives managers some grounds to act, so the read "
+                  "sits in the middle.",
+        "outside": " With no protected area in force, acting on it is harder, "
+                   "which lowers the read.",
+    }.get(top.get("g_protected", ""), "")
+    if top.get("g_unlicensed", "") == "":
+        governance += " Quarry licence status is not yet in the data."
+    return {"threat": threat, "value": value, "exposure": exposure, "governance": governance}
 
 
 def classifier_confidence(geometry: dict, rasters) -> tuple[float | None, int]:
@@ -77,6 +150,11 @@ def main() -> int:
             continue
         with path.open(newline="", encoding="utf-8") as file:
             rows = list(csv.DictReader(file))
+        inputs_path = path.with_name("hotspots-scoring-input.csv")
+        if not inputs_path.is_file():
+            raise FileNotFoundError(f"Missing scorer input beside {path}")
+        with inputs_path.open(newline="", encoding="utf-8") as file:
+            inputs_by_id = {row["hotspot_id"]: row for row in csv.DictReader(file)}
         if late not in confidence_by_year:
             raster_paths = sorted((ROOT / "data" / "allbands").glob(
                 f"langur_v2_{late}_allbands*.tif"))
@@ -100,6 +178,9 @@ def main() -> int:
             score = float(top["priority"])
             if not 0 <= score <= 100 or any(not 0 <= float(top[d]) <= 1 for d in DIMS):
                 raise ValueError(f"Out-of-range priority read for {early}-{late}, {site_id}")
+            top_input = inputs_by_id.get(top["hotspot_id"])
+            if top_input is None:
+                raise ValueError(f"{early}-{late}: scored patch missing from scorer input")
             conf, conf_pixels = confidence_by_year[late][site_id]
             sites.append({
                 "id": UI_IDS.get(site_id, site_id),
@@ -115,6 +196,7 @@ def main() -> int:
                 "confidence_excluded_class": 2,
                 "dimensions": {"threat": float(top["D_T"]), "value": float(top["D_V"]),
                                "exposure": float(top["D_E"]), "governance": float(top["D_G"])},
+                "reasons": dimension_reasons(top_input, len(site_rows), early, late),
             })
         if not sites:
             raise ValueError(f"No scored sites for {early}-{late}")
