@@ -170,9 +170,11 @@ which config and build produced the result:
 
 - `config_version` and `scoring_config_hash`: change either and scores may
   shift; compare runs only when these match.
-- `weights_elicited: false` means **the dimension weights are placeholders**.
-  They should be replaced by weights elicited from the project partners
-  through swing weighting before any result is presented as their priorities.
+- `weights_elicited: false` means the run used **the team's provisional
+  starting weights**. SVW can set their own at any time by editing four
+  numbers in the config; until then, present results as a working ranking.
+  [CALCULATIONS.md](CALCULATIONS.md#the-provisional-weights) explains what
+  the starting weights do and how to change them.
 - `build_run_ids`: which build of the input table was scored.
 
 ## What the current run can and cannot support

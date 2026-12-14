@@ -174,18 +174,96 @@ byte-identical outputs (the JSON's `generated_at` timestamp aside).
 
 ---
 
+## Why these four dimensions
+
+The score answers one question: how much conservation benefit do we gain by
+attending to this hotspot now? A patch earns a high score only when four
+things hold together, and each dimension tests one of them.
+
+| Dimension | The question it asks | Grounding in the literature |
+| --- | --- | --- |
+| Threat activity | Is loss happening here now, and is it spreading? | Wilson et al. (2005), *Environmental Management* 35(5), 527 |
+| Habitat value at risk | Is what remains here worth protecting? | Wilson et al. (2005), *Environmental Management* 35(5), 527 |
+| Exposure of adjacent habitat | How much more forest stands next in line? | Wilson et al. (2005), *Environmental Management* 35(5), 527 |
+| Governance leverage | Can anyone act on it? | Joseph, Maloney & Possingham (2009), *Conservation Biology* 23(2), 328 |
+
+Wilson et al. (2005) argue that conservation planning should rank places by
+their vulnerability alongside their biodiversity value, and should measure
+vulnerability as both current threat and exposure to future loss. Threat,
+value and exposure follow that structure directly. Joseph, Maloney &
+Possingham (2009) show that a priority list works better when it includes the
+feasibility and cost of acting, which is the role governance plays here: a
+patch inside a protected area with staff on the ground gives a manager more
+to work with than one outside any reserve.
+
+Each dimension rules out a specific false alarm:
+
+- Threat keeps long-finished damage from crowding out live clearing.
+- Value stops a fully quarried hill from topping the list on area alone.
+- Exposure lifts a small cut that sits beside a large block of intact forest.
+- Governance reflects whether a report can lead to action.
+
+The geometric mean in step 3 is what makes all four count at once
+(Mariani & Ciommi 2022, *Computation* 10(4), 64). Choosing the dimensions,
+setting their weights and combining them as a multi-criteria score follows
+established conservation practice (Adem Esmail & Geneletti 2018, *Methods in
+Ecology and Evolution*).
+
+## The provisional weights
+
+```yaml
+dimension_weights:
+  threat: 0.30
+  value: 0.30
+  exposure: 0.25
+  governance: 0.15
+```
+
+The project team set these as starting values so the pipeline can run end to
+end. They are provisional, and `weights_elicited: false` in the config marks
+every output that uses them.
+
+**What they are used for now:**
+
+- producing the first working ranking (2017 to 2025, 183 patches) so the
+  team and SVW can see the method on real data
+- testing the scorer, the tiers and the reasons on a complete run
+- giving SVW a concrete starting point to react to and adjust
+
+**What they mean in practice.** In a geometric mean each weight is an
+exponent, so it sets how hard a weak reading in that dimension pulls the
+score down. With governance at 0.15, a patch outside any protected area
+(governance read 0.3) keeps about 83% of the score it would otherwise get.
+With threat at 0.30, a threat read of 0.5 keeps about 81%. The two equal
+largest weights go to threat and value, the two conditions the triage
+question turns on first: is loss happening, and is what remains worth saving.
+
+**SVW can change them at any time.** How much each dimension matters is a
+conservation value judgement, and that judgement belongs to SVW as the
+organisation that acts on the list. Changing the weights needs no code: edit
+four numbers in `priority_config.yaml` and rerun step 4b, which takes
+seconds. The section below gives the steps, and the method we suggest for
+choosing the numbers is swing weighting (Hemming et al. 2018, *Methods in
+Ecology and Evolution*, for structured expert elicitation).
+
+---
+
 ## Making changes
 
 ### Change the dimension weights
 
 Edit `dimension_weights` in `priority_config.yaml` (keep the sum at 1) and
-rerun 4b. The current weights are **placeholders** (`weights_elicited:
-false`): the intended replacement is swing weighting with the project partners —
-describe a hotspot at its worst on all four dimensions, ask which single
-dimension they would fix first (100 points), score the remaining swings
-relative to it, normalise. When elicited weights go in, set
-`weights_elicited: true` and record the date and participants in the config's
-`note`.
+rerun 4b. The current values are the team's provisional starting weights
+(`weights_elicited: false`), and SVW can replace them whenever they choose.
+The suggested method is swing weighting with SVW staff:
+
+1. Describe a hotspot at its worst on all four dimensions.
+2. Ask which single dimension they would fix first, and give it 100 points.
+3. Score each remaining dimension as a share of that first one.
+4. Divide each score by the total so the four weights sum to 1.
+
+When SVW's weights go in, set `weights_elicited: true` and record the date
+and participants in the config's `note`.
 
 ### Change a value-function anchor
 
