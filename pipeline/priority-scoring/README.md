@@ -36,6 +36,30 @@ The scorer writes three files into the folder of its output path:
 
 The `hotspot_id` is what lets someone in the field find the specific patch.
 
+### Per-dimension reasons for the habitat risk cards
+
+`build_site_summaries.py` writes `web/public/dev/risk-summary-<from>-<to>.json`
+for every year pair. Each entry in `sites` carries a `reasons` object with one
+plain-English sentence per dimension, explaining that site's highest-priority
+patch:
+
+```json
+"dimensions": { "threat": 0.68, "value": 0.76, "exposure": 0.79, "governance": 0.30 },
+"reasons": {
+  "threat": "3 suspected quarry patches appeared here between 2017 and 2025. ...",
+  "value": "About 2,200 ha of karst forest remains at this site, and the nearest langur record lies within 750 m of the patch. ...",
+  "exposure": "5.0 ha of standing forest lies within 250 m of the patch, ...",
+  "governance": "The patch lies outside any protected area. ..."
+}
+```
+
+The keys match `dimensions`, so a card can show `reasons[key]` under each
+T / V / E / G row. Each sentence states what was measured and what pushes that
+read up or down. Distance to a langur record appears only as a band (within
+250 m, 750 m or 2 km, or more than 2 km). Rerun the script after any new year
+pair to refresh the files; it needs the local `hotspots-scoring-input.csv`
+beside each pair's `hotspots-scored.csv`.
+
 **New to the outputs?** [READING_THE_OUTPUTS.md](READING_THE_OUTPUTS.md) explains how to read a row, what the tiers and reasons mean, and why the scores come out the way they do, including the limits of the current two-date run.
 
 `priority-areas.json` (`schema: priority-areas/v1`) has three parts:

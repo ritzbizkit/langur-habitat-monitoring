@@ -21,9 +21,6 @@ interface SiteSummary {
   classifier_confidence: number | null
   confidence_pixels: number
   dimensions: Record<DimensionKey, number>
-  /** One plain-English reason per dimension, written by build_site_summaries.py.
-   *  Older summary files predate it, so it is optional. */
-  reasons?: Partial<Record<DimensionKey, string>>
 }
 interface RiskSummary {
   baseline: number
@@ -68,9 +65,7 @@ const DIMENSIONS: { key: DimensionKey; label: string; weight: number }[] = [
   { key: 'exposure', label: 'Adjacent exposure', weight: 0.25 },
   { key: 'governance', label: 'Governance leverage', weight: 0.15 },
 ]
-const FALLBACK_REASON = 'Dimension read for the highest scored suspected-change patch in this site.'
-
-export function asRiskSite(site: SiteSummary, result: RiskSummary): RiskSite {
+function asRiskSite(site: SiteSummary, result: RiskSummary): RiskSite {
   return {
     id: site.id, name: site.name, sample: false, score: site.priority / 100,
     band: site.tier === 'P1' ? 'high' : site.tier === 'P2' ? 'med' : 'low',
@@ -82,7 +77,7 @@ export function asRiskSite(site: SiteSummary, result: RiskSummary): RiskSite {
     source: `${result.source_script}; priority_config.yaml (${result.config_hash})`,
     limitations: result.limitations,
     dimensions: DIMENSIONS.map((d) => ({ ...d, score: site.dimensions[d.key],
-      sentence: site.reasons?.[d.key] || FALLBACK_REASON })),
+      sentence: 'Dimension read for the highest scored suspected-change patch in this site.' })),
   }
 }
 

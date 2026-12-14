@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asRiskSite, riskCardsForDisplay, riskPinForSite } from './RiskPanel'
+import { riskCardsForDisplay, riskPinForSite } from './RiskPanel'
 import type { RiskSite } from '../types/risk'
 
 const sites: RiskSite[] = [
@@ -91,25 +91,5 @@ describe('Habitat risk region display and pins', () => {
     expect(pinIds.has(otherPin.id)).toBe(true)
     expect(riskPinForSite(sites[0], 2017, 2025, result)).toEqual(selectedPin)
     expect(riskPinForSite(sites[5], 2017, 2025, result)).toEqual(otherPin)
-  })
-})
-
-describe('Habitat risk dimension reasons', () => {
-  const summary = {
-    id: 'kim-bang', name: 'Kim Bang', priority: 64.7, tier: 'P1' as const, patch_count: 3,
-    scored_count: 3, classifier_confidence: null, confidence_pixels: 0,
-    dimensions: { threat: 0.68, value: 0.76, exposure: 0.79, governance: 0.3 },
-  }
-
-  it('shows each dimension its own reason from the summary file', () => {
-    const reasons = { threat: 'T reason', value: 'V reason', exposure: 'E reason', governance: 'G reason' }
-    const site = asRiskSite({ ...summary, reasons }, result)
-    expect(site.dimensions.map((d) => d.sentence)).toEqual(['T reason', 'V reason', 'E reason', 'G reason'])
-  })
-
-  it('falls back to the generic line for summary files written before reasons existed', () => {
-    const site = asRiskSite(summary, result)
-    expect(new Set(site.dimensions.map((d) => d.sentence)).size).toBe(1)
-    expect(site.dimensions[0].sentence).toMatch(/highest scored suspected-change patch/)
   })
 })
